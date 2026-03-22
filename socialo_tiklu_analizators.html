@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sociālo Tīklu Posta Analizators</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0f14;
+    --surface: #161820;
+    --surface2: #1e2030;
+    --border: #2a2d3e;
+    --accent: #7c6af7;
+    --accent2: #f7a26a;
+    --green: #4ade80;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --text: #e8eaf0;
+    --muted: #7b7f9e;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,106,247,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,247,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 48px 24px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+    animation: fadeDown 0.6s ease both;
+  }
+
+  .badge {
+    display: inline-block;
+    background: rgba(124,106,247,0.15);
+    border: 1px solid rgba(124,106,247,0.3);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 5px 14px;
+    border-radius: 20px;
+    margin-bottom: 20px;
+  }
+
+  h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(32px, 5vw, 52px);
+    line-height: 1.1;
+    margin-bottom: 14px;
+    background: linear-gradient(135deg, #fff 30%, var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  header p {
+    color: var(--muted);
+    font-size: 16px;
+    font-weight: 300;
+    max-width: 500px;
+    margin: 0 auto;
+  }
+
+  /* Platform selector */
+  .platform-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+
+  .platform-btn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 18px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .platform-btn:hover { border-color: var(--accent); color: var(--text); }
+  .platform-btn.active {
+    background: rgba(124,106,247,0.15);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .platform-icon { font-size: 16px; }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 18px;
+    padding: 60px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    background: var(--surface);
+    position: relative;
+    overflow: hidden;
+    animation: fadeUp 0.6s 0.2s ease both;
+    margin-bottom: 24px;
+  }
+
+  .upload-zone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, rgba(124,106,247,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(124,106,247,0.05);
+  }
+
+  .upload-icon {
+    font-size: 48px;
+    display: block;
+    margin-bottom: 16px;
+    filter: grayscale(0.3);
+  }
+
+  .upload-zone h3 {
+    font-size: 18px;
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+
+  .upload-zone p {
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  #fileInput { display: none; }
+
+  /* Preview */
+  #previewWrapper {
+    display: none;
+    margin-bottom: 24px;
+    animation: fadeUp 0.4s ease both;
+  }
+
+  .preview-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 20px;
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+  }
+
+  #previewImg {
+    max-width: 200px;
+    max-height: 200px;
+    border-radius: 10px;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  .preview-info { flex: 1; }
+  .preview-info h4 { font-size: 15px; font-weight: 500; margin-bottom: 6px; }
+  .preview-info p { color: var(--muted); font-size: 13px; }
+
+  .remove-btn {
+    background: rgba(248,113,113,0.1);
+    border: 1px solid rgba(248,113,113,0.3);
+    color: var(--red);
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 12px;
+    cursor: pointer;
+    margin-top: 12px;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+  }
+
+  .remove-btn:hover { background: rgba(248,113,113,0.2); }
+
+  /* Analyze button */
+  .analyze-btn {
+    width: 100%;
+    padding: 16px;
+    border-radius: 14px;
+    border: none;
+    background: linear-gradient(135deg, var(--accent), #a78bfa);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.3s;
+    animation: fadeUp 0.6s 0.3s ease both;
+    letter-spacing: 0.01em;
+  }
+
+  .analyze-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 32px rgba(124,106,247,0.35);
+  }
+
+  .analyze-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* Loading */
+  #loadingState {
+    display: none;
+    text-align: center;
+    padding: 60px 20px;
+    animation: fadeUp 0.4s ease both;
+  }
+
+  .spinner {
+    width: 48px;
+    height: 48px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 20px;
+  }
+
+  #loadingState p {
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  /* Results */
+  #results {
+    display: none;
+    animation: fadeUp 0.5s ease both;
+  }
+
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 28px;
+    flex-wrap: gap;
+  }
+
+  .results-header h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 28px;
+  }
+
+  .score-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 20px;
+  }
+
+  .score-num {
+    font-family: 'DM Serif Display', serif;
+    font-size: 36px;
+    line-height: 1;
+  }
+
+  .score-num.high { color: var(--green); }
+  .score-num.mid { color: var(--yellow); }
+  .score-num.low { color: var(--red); }
+
+  .score-label { color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+  /* Sections grid */
+  .sections-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  @media (max-width: 600px) { .sections-grid { grid-template-columns: 1fr; } }
+
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px;
+  }
+
+  .section-card.full-width { grid-column: 1 / -1; }
+
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  .section-icon { font-size: 16px; }
+
+  .item {
+    display: flex;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .item:last-child { border-bottom: none; padding-bottom: 0; }
+  .item:first-child { padding-top: 0; }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 7px;
+  }
+
+  .dot.green { background: var(--green); box-shadow: 0 0 8px rgba(74,222,128,0.4); }
+  .dot.red { background: var(--red); box-shadow: 0 0 8px rgba(248,113,113,0.4); }
+  .dot.yellow { background: var(--yellow); box-shadow: 0 0 8px rgba(251,191,36,0.4); }
+
+  /* Summary card */
+  .summary-card {
+    background: linear-gradient(135deg, rgba(124,106,247,0.1), rgba(247,162,106,0.08));
+    border: 1px solid rgba(124,106,247,0.25);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+
+  .summary-card p { font-size: 15px; line-height: 1.7; color: var(--text); }
+
+  /* Reset btn */
+  .reset-btn {
+    display: block;
+    margin: 0 auto;
+    padding: 12px 32px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+  }
+
+  .reset-btn:hover { border-color: var(--accent); color: var(--text); }
+
+  /* Animations */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="badge">✦ AI Analīze</div>
+    <h1>Sociālo Tīklu<br>Posta Analizators</h1>
+    <p>Augšupielādē sava posta ekrānuzņēmumu un saņem detalizētu AI vērtējumu</p>
+  </header>
+
+  <div id="mainForm">
+
+    <!-- Platform selector -->
+    <div class="platform-row">
+      <button class="platform-btn active" data-platform="Instagram" onclick="selectPlatform(this)">
+        <span class="platform-icon">📸</span> Instagram
+      </button>
+      <button class="platform-btn" data-platform="Facebook" onclick="selectPlatform(this)">
+        <span class="platform-icon">👤</span> Facebook
+      </button>
+      <button class="platform-btn" data-platform="LinkedIn" onclick="selectPlatform(this)">
+        <span class="platform-icon">💼</span> LinkedIn
+      </button>
+      <button class="platform-btn" data-platform="X (Twitter)" onclick="selectPlatform(this)">
+        <span class="platform-icon">🐦</span> X (Twitter)
+      </button>
+    </div>
+
+    <!-- Upload zone -->
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+      <span class="upload-icon">🖼️</span>
+      <h3>Nometiet ekrānuzņēmumu šeit</h3>
+      <p>vai klikšķiniet, lai izvēlētos failu · JPG, PNG, WEBP, GIF</p>
+      <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/gif">
+    </div>
+
+    <!-- Preview -->
+    <div id="previewWrapper">
+      <div class="preview-card">
+        <img id="previewImg" src="" alt="Preview">
+        <div class="preview-info">
+          <h4 id="previewName">posts.png</h4>
+          <p id="previewSize">—</p>
+          <button class="remove-btn" onclick="removeImage()">✕ Noņemt attēlu</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="analyze-btn" id="analyzeBtn" onclick="analyze()" disabled>
+      ✦ Analizēt postu
+    </button>
+  </div>
+
+  <!-- Loading -->
+  <div id="loadingState">
+    <div class="spinner"></div>
+    <p>AI analizē jūsu postu...</p>
+  </div>
+
+  <!-- Results -->
+  <div id="results"></div>
+
+</div>
+
+<script>
+  let selectedPlatform = 'Instagram';
+  let imageBase64 = null;
+
+  function selectPlatform(btn) {
+    document.querySelectorAll('.platform-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedPlatform = btn.dataset.platform;
+  }
+
+  // Drag & drop
+  const zone = document.getElementById('uploadZone');
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file) handleFile(file);
+  });
+
+  document.getElementById('fileInput').addEventListener('change', e => {
+    if (e.target.files[0]) handleFile(e.target.files[0]);
+  });
+
+  let imageMediaType = 'image/jpeg';
+
+  function handleFile(file) {
+    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!allowed.includes(file.type)) {
+      alert('Neatbalstīts formāts! Lūdzu izmantojiet JPG, PNG, WEBP vai GIF.');
+      return;
+    }
+    imageMediaType = file.type;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target.result;
+      imageBase64 = dataUrl.split(',')[1];
+      document.getElementById('previewImg').src = dataUrl;
+      document.getElementById('previewName').textContent = file.name;
+      document.getElementById('previewSize').textContent = (file.size / 1024).toFixed(0) + ' KB';
+      document.getElementById('previewWrapper').style.display = 'block';
+      document.getElementById('analyzeBtn').disabled = false;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function removeImage() {
+    imageBase64 = null;
+    document.getElementById('previewWrapper').style.display = 'none';
+    document.getElementById('analyzeBtn').disabled = true;
+    document.getElementById('fileInput').value = '';
+  }
+
+  async function analyze() {
+    if (!imageBase64) return;
+
+    document.getElementById('mainForm').style.display = 'none';
+    document.getElementById('loadingState').style.display = 'block';
+    document.getElementById('results').style.display = 'none';
+
+    const prompt = `Tu esi eksperts sociālo mediju mārketingā. Analizē šo ${selectedPlatform} posta ekrānuzņēmumu latviešu valodā.
+
+Atbildi TIKAI šādā formātā (katrs tags jaunā rindā, bez papildu teksta):
+
+<score>75</score>
+<kopsavilkums>Vispārīgs vērtējums šeit</kopsavilkums>
+<labi1>Pirmais pozitīvais aspekts</labi1>
+<labi2>Otrais pozitīvais aspekts</labi2>
+<labi3>Trešais pozitīvais aspekts</labi3>
+<kludas1>Pirmā kļūda</kludas1>
+<kludas2>Otrā kļūda</kludas2>
+<kludas3>Trešā kļūda</kludas3>
+<ieteikums1>Pirmais ieteikums</ieteikums1>
+<ieteikums2>Otrais ieteikums</ieteikums2>
+<teksts_vertejums>Teksta un CTA vērtējums</teksts_vertejums>
+<teksts_punkti>7</teksts_punkti>
+<vizualis_vertejums>Vizuālā dizaina vērtējums</vizualis_vertejums>
+<vizualis_punkti>8</vizualis_punkti>
+<hashtagi_vertejums>Hashtigu vērtējums</hashtagi_vertejums>
+<hashtagi_punkti>6</hashtagi_punkti>
+<struktura_vertejums>Struktūras vērtējums platformā ${selectedPlatform}</struktura_vertejums>
+<struktura_punkti>7</struktura_punkti>`;
+
+    try {
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        "Content-Type": "application/json", "x-api-key": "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", "anthropic-version": "2023-06-01"
+        body: JSON.stringify({
+          model: "claude-sonnet-4-20250514",
+          max_tokens: 1000,
+          messages: [{
+            role: "user",
+            content: [
+              {
+                type: "image",
+                source: { type: "base64", media_type: imageMediaType, data: imageBase64 }
+              },
+              { type: "text", text: prompt }
+            ]
+          }]
+        })
+      });
+
+      const data = await response.json();
+
+      // API kļūda (piem. autentifikācija, limits)
+      if (data.error) throw new Error('API kļūda: ' + data.error.message);
+      if (!Array.isArray(data.content)) throw new Error('Neparedzēta API atbilde');
+
+      const raw = data.content.map(i => i.type === 'text' ? i.text : '').join('');
+
+      const tag = (name) => {
+        const m = raw.match(new RegExp(`<${name}>([\\s\\S]*?)<\\/${name}>`));
+        return m ? m[1].trim() : '—';
+      };
+
+      const result = {
+        kopejais_vertejums: parseInt(tag('score')) || 0,
+        kopsavilkums: tag('kopsavilkums'),
+        labas_lietas: [tag('labi1'), tag('labi2'), tag('labi3')].filter(x => x !== '—'),
+        kludas: [tag('kludas1'), tag('kludas2'), tag('kludas3')].filter(x => x !== '—'),
+        ieteikumi: [tag('ieteikums1'), tag('ieteikums2')].filter(x => x !== '—'),
+        teksta_analīze: { vertejums: tag('teksts_vertejums'), punkti: parseInt(tag('teksts_punkti')) || 0 },
+        vizualais: { vertejums: tag('vizualis_vertejums'), punkti: parseInt(tag('vizualis_punkti')) || 0 },
+        hashtagi: { vertejums: tag('hashtagi_vertejums'), punkti: parseInt(tag('hashtagi_punkti')) || 0 },
+        struktura: { vertejums: tag('struktura_vertejums'), punkti: parseInt(tag('struktura_punkti')) || 0 }
+      };
+
+      showResults(result);
+
+    } catch (err) {
+      console.error('Kļūda:', err);
+      document.getElementById('loadingState').style.display = 'none';
+      document.getElementById('mainForm').style.display = 'block';
+      alert('Kļūda: ' + err.message + '\n\nLūdzu mēģiniet vēlreiz.');
+    }
+  }
+
+  function showResults(r) {
+    document.getElementById('loadingState').style.display = 'none';
+
+    const score = r.kopejais_vertejums || 0;
+    const scoreClass = score >= 70 ? 'high' : score >= 45 ? 'mid' : 'low';
+
+    const toItems = (arr, cls) => Array.isArray(arr) && arr.length
+      ? arr.map(t => `<div class="item"><span class="dot ${cls}"></span><span>${t}</span></div>`).join('')
+      : `<div class="item"><span class="dot yellow"></span><span>Nav datu</span></div>`;
+
+    const good = toItems(r.labas_lietas, 'green');
+    const bad = toItems(r.kludas, 'red');
+    const tips = toItems(r.ieteikumi, 'yellow');
+
+    const catCard = (icon, label, obj) => {
+      const o = obj || {};
+      return `<div class="section-card">
+        <div class="section-title"><span class="section-icon">${icon}</span>${label} <span style="margin-left:auto;color:var(--text);font-size:15px;">${o.punkti || '—'}/10</span></div>
+        <p style="font-size:14px;line-height:1.6;color:#c5c8da;">${o.vertejums || '—'}</p>
+      </div>`;
+    };
+
+    const html = `
+      <div class="results-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;gap:16px;flex-wrap:wrap;">
+        <h2 style="font-family:'DM Serif Display',serif;font-size:28px;">Analīzes rezultāts</h2>
+        <div class="score-badge">
+          <span class="score-num ${scoreClass}">${score}</span>
+          <span class="score-label">Kopējais<br>vērtējums</span>
+        </div>
+      </div>
+
+      <div class="summary-card">
+        <p>${r.kopsavilkums}</p>
+      </div>
+
+      <div class="sections-grid">
+        <div class="section-card">
+          <div class="section-title"><span class="section-icon">✅</span>Labi izdarīts</div>
+          ${good}
+        </div>
+        <div class="section-card">
+          <div class="section-title"><span class="section-icon">⚠️</span>Kļūdas un problēmas</div>
+          ${bad}
+        </div>
+        ${catCard('✍️', 'Teksts & CTA', r['teksta_analīze'])}
+        ${catCard('🎨', 'Vizuālais dizains', r.vizualais)}
+        ${catCard('#️⃣', 'Hashtagi & SEO', r.hashtagi)}
+        ${catCard('📐', 'Struktūra & efektivitāte', r.struktura)}
+        <div class="section-card full-width">
+          <div class="section-title"><span class="section-icon">💡</span>Ieteikumi uzlabojumiem</div>
+          ${tips}
+        </div>
+      </div>
+
+      <button class="reset-btn" onclick="resetAll()">← Analizēt citu postu</button>
+    `;
+
+    const el = document.getElementById('results');
+    el.innerHTML = html;
+    el.style.display = 'block';
+  }
+
+  function resetAll() {
+    removeImage();
+    document.getElementById('results').style.display = 'none';
+    document.getElementById('mainForm').style.display = 'block';
+    document.getElementById('results').innerHTML = '';
+  }
+</script>
+</body>
+</html>
